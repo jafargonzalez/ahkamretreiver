@@ -1,0 +1,114 @@
+"""سرویس FastAPI زیرساخت Sparse Retrieval.
+
+اجرا (از ریشۀ پروژه، بعد از بالا بردن Qdrant):
+    .venv\\Scripts\\python.exe -m uvicorn manasek_rag.sparse.api:app --port 8090
+
+Endpointها:
+    GET  /                  UI (ساخت بردار، پرس‌وجو، مقایسه روش‌ها)
+    GET  /methods           وضعیت ساخت هر روش
+    POST /build             شروع ساخت بردارهای یک روش (پس‌زمینه)
+    GET  /build/status/{id} پیشرفت کار ساخت
+    POST /retrieve          بازیابی با model + top_k
+    POST /compare           اجرای یک پرس‌وجو روی چند روش
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from . import service
+from .config import ALL_METHODS, API_PORT, METHOD_LABELS, SPARSE_TEXT_FIELD, QDRANT_COLLECTION
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+app = FastAPI(title="بازیابی احکام", version="1.0")
+
+
+class BuildRequest(BaseModel):
+    method: str = Field(..., description="نام روش Sparse", examples=["bm25"])
+    prune_ratio: float | None = Field(
+        None, description="اختیاری؛ نسبت هرس مدل عصبی (پیش‌فرض 0.1)"
+    )
+
+
+class RetrieveRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    model: str = Field(..., description="نام روش Sparse", examples=["bm25"])
+    top_k: int = Field(10, ge=1, le=100)
+
+
+class CompareRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    models: list[str] = Field(..., min_length=1)
+    top_k: int = Field(5, ge=1, le=50)
+
+
+@app.get("/methods")
+def methods():
+    return {
+        "methods": service.methods_status(),
+        "allowed": ALL_METHODS,
+        "labels": METHOD_LABELS,
+        "text_field": SPARSE_TEXT_FIELD,
+        "collection": QDRANT_COLLECTION,
+    }
+
+
+@app.post("/build")
+def build(req: BuildRequest):
+    if req.method not in ALL_METHODS:
+        raise HTTPException(400, f"روش ناشناخته: {req.method}. مجاز: {ALL_METHODS}")
+    if req.prune_ratio is not None and req.method == "neural":
+        service.get_neural().prune_ratio = req.prune_ratio
+    task_id = service.start_build(req.method)
+    return {"task_id": task_id, "method": req.method, "status": "started"}
+
+
+@app.get("/build/status/{task_id}")
+def build_status(task_id: str):
+    st = service.task_status(task_id)
+    if st is None:
+        raise HTTPException(404, "کار ساخت یافت نشد (ممکن است سرویس ریستارت شده باشد).")
+    return st
+
+
+@app.post("/retrieve")
+def retrieve(req: RetrieveRequest):
+    try:
+        hits = service.retrieve(req.query, req.model, req.top_k)
+    except service.MethodNotBuiltError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"query": req.query, "model": req.model, "top_k": req.top_k, "results": hits}
+
+
+@app.post("/compare")
+def compare(req: CompareRequest):
+    for m in req.models:
+        if m not in ALL_METHODS:
+            raise HTTPException(400, f"روش ناشناخته: {m}. مجاز: {ALL_METHODS}")
+    out = {}
+    for m in req.models:
+        try:
+            out[m] = {"results": service.retrieve(req.query, m, req.top_k)}
+        except service.MethodNotBuiltError as exc:
+            out[m] = {"error": str(exc)}
+    return {"query": req.query, "top_k": req.top_k, "methods": out}
+
+
+@app.get("/")
+def ui():
+    index = STATIC_DIR / "index.html"
+    if not index.exists():
+        raise HTTPException(404, "UI یافت نشد.")
+    return FileResponse(index, media_type="text/html; charset=utf-8")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=API_PORT)
