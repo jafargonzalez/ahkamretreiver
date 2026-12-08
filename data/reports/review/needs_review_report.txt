@@ -1,0 +1,34 @@
+گزارش needs_review — تفکیک به علّت (دیتاست دست‌نخورده)
+==============================================================================
+رکوردهای دارای needs_review : 923 / 1146
+
+دستۀ الف/ب/ج (فیلترِ ستون verdict_bucket در needs_review_all.csv):
+      267  A_no_verdict
+       69  B_verdict_ambiguous
+      587  C_verdict_ok_other_flag
+
+  فقط یادداشت (بدون کار لازم) : 0
+
+شمارش به تفکیک علت (یک رکورد می‌تواند چند علت داشته باشد):
+      728  topic_from_text_only  —  موضوع فقط از متن حدس زده شده (در مسیر موضوعی نیست)
+      319  cross_ref_without_number  —  ارجاع متنی بدون شمارۀ صریح
+      267  no_verdict_matched  —  هیچ حکمی از متن استخراج نشد
+       69  verdict_ambiguous  —  چند حکم / حکم مبهم استخراج شد
+
+ترکیب علّت‌ها (per record):
+      356  topic_from_text_only
+      158  cross_ref_without_number + topic_from_text_only
+      123  no_verdict_matched + topic_from_text_only
+       87  no_verdict_matched
+       73  cross_ref_without_number
+       40  cross_ref_without_number + no_verdict_matched + topic_from_text_only
+       27  topic_from_text_only + verdict_ambiguous
+       24  cross_ref_without_number + topic_from_text_only + verdict_ambiguous
+       17  cross_ref_without_number + no_verdict_matched
+       11  verdict_ambiguous
+        7  cross_ref_without_number + verdict_ambiguous
+
+توضیح: «نبود verdict» خطا نیست. بسیاری از مسأله‌ها توصیفی/تاریخی/تکراری هستند
+و حکمی ندارند؛ این فهرست فقط برای بازبین Human است و چیزی را تغییر نمی‌دهد،
+و برای هیچ مسأله‌ای حکمِ تازه‌ای ساخته نشده است.
+ستون note_only=yes یعنی فقط «یادداشت» دارد (مثلاً شمارۀ خودش در متن ذکر شده) و کاری لازم نیست — در این دیتاست 0 مورد چنین است.

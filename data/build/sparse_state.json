@@ -1,0 +1,31 @@
+{
+  "built": {
+    "tooka": {
+      "docs": 1146
+    },
+    "jina_v5_small": {
+      "docs": 1146
+    },
+    "tfidf": {
+      "docs": 1146
+    },
+    "bm25": {
+      "docs": 1146
+    },
+    "bm25plus": {
+      "docs": 1146
+    },
+    "bm25l": {
+      "docs": 1146
+    },
+    "bm25f": {
+      "docs": 1146
+    },
+    "rm3": {
+      "docs": 1146
+    },
+    "neural": {
+      "docs": 1146
+    }
+  }
+}

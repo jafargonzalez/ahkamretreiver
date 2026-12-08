@@ -1,0 +1,40 @@
+normalize self-test  (NORMALIZE_VERSION=n4)
+blocks exercised: 1146
+
+PASS  title: strip stray + trailing ZWNJ
+PASS  title: digit ordinal
+PASS  title: persian ordinal
+PASS  title: فصل + ordinal
+PASS  title: no false ordinal
+PASS  display keeps diacritics
+PASS  display keeps honorific
+PASS  display keeps ZWNJ
+PASS  display keeps digits
+PASS  display idempotent
+PASS  embed drops diacritics
+PASS  embed drops honorific
+PASS  embed keeps words
+PASS  norm has no arabic-only glyphs
+PASS  norm latin digits
+PASS  norm no punctuation
+PASS  norm mi-prefix unified
+PASS  norm idempotent
+PASS  ar_display keeps diacritics
+PASS  ar_embed == ar_display (clean)
+PASS  arabic NOT folded to 29-glyph
+PASS  honorifics captured
+PASS  template kaffarah_animal
+PASS  template none on ruling
+PASS  unify_digits fa+ar
+PASS  to_29_glyph folds all arabic-only glyphs
+PASS  query: punct-free and lowercase-mirrored
+PASS  query variants: spaced form still finds zwnj-indexed term
+PASS  query variants: at least one variant matches indexed text
+PASS  config.replace() builds a variant with new version
+PASS  config.replace() actually changes embed
+PASS  drop_honorifics=False keeps honorific in embed
+PASS  zwnj=space opens ZWNJ in search copies only
+PASS  NormalizeConfig default unchanged (frozen, no global mutation)
+PASS  all 1146 blocks normalize without error
+
+total=35 passed=35 failed=0

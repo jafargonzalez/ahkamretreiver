@@ -1,0 +1,44 @@
+{
+ "models": [
+  "noor-agents-priority",
+  "noor-agents-wighted",
+  "noor-master",
+  "vllm/Qwen/Qwen3.8-Flash-Next",
+  "vllm/Qwen/Qwen3.8-27B",
+  "vllm/Qwen/Qwen3.5-397B-A17B-FP8",
+  "vllm/DeepSeek-V4-Flash",
+  "vllm/google/gemma-4-26B-A4B-it",
+  "vllm/jina-embeddings-v3",
+  "vllm/jinaai/jina-embeddings-v5-text-small",
+  "vllm/Qwen3.8-27B",
+  "vllm/Qwen3.8-Flash-Next"
+ ],
+ "plain": {
+  "s": 1.56,
+  "content": "آیا طواف بدون وضو باطل است؟",
+  "reasoning_len": 398,
+  "usage": {
+   "prompt_tokens": 73,
+   "completion_tokens": 124,
+   "total_tokens": 197,
+   "prompt_tokens_details": null,
+   "completion_tokens_details": {
+    "reasoning_tokens": 110
+   }
+  }
+ },
+ "no_thinking": {
+  "s": 0.48,
+  "content": "آیا طواف نساء برای زنان حائض واجب است؟",
+  "reasoning_len": 0,
+  "usage": {
+   "prompt_tokens": 33,
+   "completion_tokens": 15,
+   "total_tokens": 48,
+   "prompt_tokens_details": null,
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   }
+  }
+ }
+}

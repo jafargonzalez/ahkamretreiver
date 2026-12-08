@@ -13,7 +13,6 @@
 **/__pycache__/
 tools/
 models/
-data/
 build/
 dist/
 *.egg-info/
@@ -22,3 +21,20 @@ dist/
 # ۴) فقط پایتون و همین فایل را استثنا کن
 !*.py
 !.gitignore
+
+# ۵) فایل‌های خروجی (دیتاست ساخت‌شده + گزارش‌ها)
+!data/
+!data/build/
+!data/build/*.jsonl
+!data/build/*.json
+!data/build/*.txt
+!data/reports/
+!data/reports/**/*.txt
+!data/reports/**/*.csv
+!data/reports/**/*.md
+!data/reports/**/*.json
+# کش بردارها (بزرگ، بازتولیدشدنی با scripts/build_*.py) و لاگ‌ها نروند:
+data/build/dense_cache_*.json
+data/build/sparse_neural_docs.json
+data/build/*.log
+data/build/*.err

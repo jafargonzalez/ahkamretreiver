@@ -1,0 +1,70 @@
+استنادها با source=null — هیچ منبعی حدس زده نشده است
+==============================================================================
+رکوردهای دارای citation : 11   مجموع citation ها : 27
+citation با source=null : 7
+
+[1] مسئلۀ 20  (20)  «نیت حج استحبابی به گمان عدم وجوب آن»
+    path        : مسائل کلّی › حجةالإسلام و شرایط وجوب آن
+    xpath <M>   : /S[2]/S[1]/SS[20]/M[1]   chars 9749..10049
+    citation #1 (داخل پاورقی همین <M>)
+    raw         : به معنایی که در مسألۀ 160 خواهد آمد.
+    parsed      : vol=— page=— item=— kind=other
+    XML line    : 151 col 61   (found_inside_M)
+    XML context : …<Footnote ID = "1"><FootnoteNum ID = "1">1. </FootnoteNum>به معنایی که در <MLnk ID = "160">مسألۀ 160</MLnk> خواهد آمد.</Footnote> </M> </SS> <…
+
+[2] مسئلۀ 472  (472)  «مستحبات ورود به مکۀ معظمه»
+    path        : عمرۀ تمتع › احرام › آداب و مستحبات حرم
+    xpath <M>   : /S[3]/S[1]/S[7]/SS[2]/M[1]   chars 137959..138444
+    citation #2 (داخل پاورقی همین <M>)
+    raw         : از طرف قبرستان ابوطالب.
+    parsed      : vol=— page=— item=— kind=other
+    XML line    : 2781 col 61   (found_inside_M)
+    XML context : …<Footnote ID = "1"><FootnoteNum ID = "1">1. </FootnoteNum>از طرف قبرستان ابوطالب.</Footnote> <Footnote ID = "2"><FootnoteNum ID = "2">2. </…
+
+[3] مسئلۀ 472  (472)  «مستحبات ورود به مکۀ معظمه»
+    path        : عمرۀ تمتع › احرام › آداب و مستحبات حرم
+    xpath <M>   : /S[3]/S[1]/S[7]/SS[2]/M[1]   chars 137959..138444
+    citation #3 (داخل پاورقی همین <M>)
+    raw         : از طرف مسجد تنعیم.
+    parsed      : vol=— page=— item=— kind=other
+    XML line    : 2782 col 61   (found_inside_M)
+    XML context : …<Footnote ID = "2"><FootnoteNum ID = "2">2. </FootnoteNum>از طرف مسجد تنعیم.</Footnote> </M> </SS> <SS T=" آداب و مستحبات مسجدالحرام"> <…
+
+[4] مسئلۀ 473  (473)  «آداب و مستحبات مسجدالحرام»
+    path        : عمرۀ تمتع › احرام › آداب و مستحبات حرم
+    xpath <M>   : /S[3]/S[1]/S[7]/SS[3]/M[1]   chars 138487..144609
+    citation #1 (داخل پاورقی همین <M>)
+    raw         : گفته‌اند آن باب در مقابل «باب السلام» کنونى بوده است.
+    parsed      : vol=— page=— item=— kind=other
+    XML line    : 2812 col 61   (found_inside_M)
+    XML context : …<Footnote ID = "1"><FootnoteNum ID = "1">1. </FootnoteNum>گفته‌اند آن باب در مقابل «باب السلام» کنونى بوده است.</Footnote> </M> </SS> <SS T="…
+
+[5] مسئلۀ 632  (632)  «مستحبات طواف»
+    path        : عمرۀ تمتع › طواف › آداب و مستحبات طواف
+    xpath <M>   : /S[3]/S[2]/S[5]/SS[1]/M[1]   chars 193077..196962
+    citation #2 (داخل پاورقی همین <M>)
+    raw         : گوشه‌ای از خانه است که قبل از زاویۀ حجرالاسود قرار گرفته‌است.
+    parsed      : vol=— page=— item=— kind=other
+    XML line    : 3755 col 61   (found_inside_M)
+    XML context : …<Footnote ID = "1"><FootnoteNum ID = "1">1. </FootnoteNum>گوشه‌ای از خانه است که قبل از زاویۀ حجرالاسود قرار گرفته‌است.</Footnote> <Footn…
+
+[6] مسئلۀ 632  (632)  «مستحبات طواف»
+    path        : عمرۀ تمتع › طواف › آداب و مستحبات طواف
+    xpath <M>   : /S[3]/S[2]/S[5]/SS[1]/M[1]   chars 193077..196962
+    citation #3 (داخل پاورقی همین <M>)
+    raw         : قسمتی از پشت کعبه که نزدیک رکن یمانی و روبروی درِ خانه ‌کعبه واقع شده است.
+    parsed      : vol=— page=— item=— kind=other
+    XML line    : 3757 col 61   (found_inside_M)
+    XML context : …<Footnote ID = "2"><FootnoteNum ID = "2">2. </FootnoteNum>قسمتی از پشت کعبه که نزدیک رکن یمانی و روبروی درِ خانه ‌کعبه واقع شده است.</Footnote…
+
+[7] مسئلۀ 776  (776)  «خروج از عرفات و رجوع قبل از مغرب»
+    path        : حج تمتع › وقوف در عرفات › احکام وقوف در عرفات
+    xpath <M>   : /S[4]/S[2]/S[1]/SS[7]/M[1]   chars 248428..248875
+    citation #1 (داخل پاورقی همین <M>)
+    raw         : به این معنی که گفته شود قدری در عرفات بوده، هر چند خیلی کم باشد؛ مانند یک یا دو دقیقه.
+    parsed      : vol=— page=— item=— kind=other
+    XML line    : 4701 col 61   (found_inside_M)
+    XML context : …<Footnote ID = "1"><FootnoteNum ID = "1">1. </FootnoteNum>به این معنی که گفته شود قدری در عرفات بوده، هر چند خیلی کم باشد؛ مانند یک یا دو دقیق…
+
+هیچ مقداری در ستون suggested_source گذاشته نشد؛ تکمیل با تأیید Human انجام می‌شود.
+معنی xml_search_status: found_inside_M = متن داخل همان <M> پیدا شد؛ found_outside_M = متن پاورقی به دلیلِ تکراری بودن ID پاورقی از بلوکِ دیگری آمده (باید دستی بررسی شود)؛ not_found = در XML یافت نشد.
