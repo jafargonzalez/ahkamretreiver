@@ -201,9 +201,66 @@ def _query_variants(query: str) -> list[list[str]]:
     return [tokenize(v) for v in normalize_query_variants(query)]
 
 
-def retrieve(query: str, method: str, top_k: int = 10) -> list[dict]:
+def _rollup_questions(hits: list[dict], top_k: int) -> list[dict]:
+    """چانک «پرسش» که مچ شود، والدش (qa/issue) نمایش داده می‌شود.
+
+    متن پرسشِ مچ‌شده در `matched_question` می‌ماند (برچسب «سؤال» در UI) و
+    امتیاز والد = حداکثر امتیاز پرسش/والدش. اگر هم پرسش و هم والدش در نتایج
+    باشند، یک ردیف می‌ماند.
+    """
+    from . import store
+
+    want_parents = {h["metadata"].get("parent_chunk_id")
+                    for h in hits
+                    if h.get("metadata", {}).get("chunk_kind") == "question"}
+    want_parents.discard(None)
+    by_id: dict[str, dict] = {h["chunk_id"]: h for h in hits}
+    if want_parents:
+        missing = [p for p in want_parents if p not in by_id]
+        if missing:
+            for rec in store.fetch_by_chunk_ids(missing):
+                by_id[rec["chunk_id"]] = {
+                    "rank": None, "score": None,
+                    "chunk_id": rec["chunk_id"], "point_id": None,
+                    "text": rec.get("text_display") or rec.get("text_norm"),
+                    "metadata": rec,
+                }
+
+    merged: dict[str, dict] = {}
+    for h in hits:
+        md = h.get("metadata", {})
+        if md.get("chunk_kind") == "question":
+            target = h["metadata"].get("parent_chunk_id") or h["chunk_id"]
+            row = merged.setdefault(target, dict(by_id.get(target, h)))
+            row["score"] = max(filter(None, [row.get("score"), h.get("score")]), default=h.get("score"))
+            prev = row.get("matched_questions") or []
+            q = md.get("question_text") or (h.get("text") or "")[:120]
+            if q and q not in [m["question"] for m in prev]:
+                prev.append({"question": q, "score": h.get("score"),
+                             "source": md.get("question_source")})
+            row["matched_questions"] = prev
+        else:
+            row = merged.setdefault(h["chunk_id"], dict(h))
+            if row is not h:
+                row["score"] = max(filter(None, [row.get("score"), h.get("score")]),
+                                   default=h.get("score"))
+
+    out = sorted(merged.values(),
+                 key=lambda r: (r.get("score") if r.get("score") is not None else -1e9),
+                 reverse=True)[:top_k]
+    for rank, r in enumerate(out, start=1):
+        r["rank"] = rank
+    return out
+
+
+def retrieve(query: str, method: str, top_k: int = 10,
+             scope: str | None = None) -> list[dict]:
+    """بازیابی. `scope`: None=خودکار (سؤال→والد)، 'chunks'=فقط چانک (مسأله/qa)،
+    'questions'=فقط رکوردهای سؤال (بدون roll-up)."""
     if method not in ALL_METHODS:
         raise ValueError(f"روش ناشناخته: {method}. مجاز: {ALL_METHODS}")
+    kind_filter = {"chunks": ["issue", "qa"], "questions": ["question"]}.get(scope or "")
+    rollup = scope in (None, "", "auto")
     vec_name = DOC_VECTOR_OF.get(method, method)
     if not (store.is_built(method) and store.has_method_vectors(method)):
         raise MethodNotBuiltError(method)
@@ -212,14 +269,18 @@ def retrieve(query: str, method: str, top_k: int = 10) -> list[dict]:
         from manasek_rag.normalize import normalize_query
 
         qvec = get_dense(method).encode_query(normalize_query(query))
-        return store.search_dense(vec_name, qvec, top_k)
-
+        dense_raw = store.search_dense(vec_name, qvec, max(top_k * 2, top_k + 5), kind_filter)
+        if not rollup:
+            for rank, h in enumerate(dense_raw[:top_k], start=1):
+                h["rank"] = rank
+            return dense_raw[:top_k]
+        return _rollup_questions(dense_raw, top_k)
     if method in LEXICAL_METHODS:
         builder = get_builder()
         qvec = builder.encode_query(method, _query_variants(query))
         if method == "rm3":
             # RM3: یک بازیابی اولیه با BM25، سپس توسعه پرس‌وجو با بازخورد
-            base_hits = store.search(vec_name, qvec, top_k=30)
+            base_hits = store.search(vec_name, qvec, top_k=30, kind_filter=kind_filter)
             rm3 = RM3Encoder(builder, builder.stats)
             id_to_idx = {store.point_id(r["chunk_id"]): i for i, r in enumerate(builder.records)}
             fb = [id_to_idx[h["point_id"]] for h in base_hits if h["point_id"] in id_to_idx]
@@ -231,7 +292,180 @@ def retrieve(query: str, method: str, top_k: int = 10) -> list[dict]:
 
     if not qvec:
         return []
-    return store.search(vec_name, qvec, top_k)
+    raw = store.search(vec_name, qvec, max(top_k * 2, top_k + 5), kind_filter)
+    if not rollup:
+        for rank, h in enumerate(raw[:top_k], start=1):
+            h["rank"] = rank
+        return raw[:top_k]
+    return _rollup_questions(raw, top_k)
+
+
+def fuse(query: str, sources: list[dict], top_k: int = 10,
+         mode: str = "rrf", rrf_k: int = 60) -> dict:
+    """ترکیب چند منبع «محدوده × روش».
+
+    sources: [{"scope": "chunks"|"questions", "model": "bm25", "weight": 1.0}, …]
+    mode:
+      - "rrf"      : نمرۀ چانک = Σ weight/(rrf_k + rank) — فقط رتبه لازم است
+      - "weighted" : امتیاز هر منبع min-max نرمال می‌شود، سپس Σ weight × نرمال
+    محدودۀ سؤال قبل از ترکیب به والد (چانک) جمع می‌شود (هر چانک = بهترین رتبۀ
+    سؤالش) تا دو فهرست روی یک شناسه قابل ترکیب باشند.
+    """
+    if mode not in ("rrf", "weighted"):
+        raise ValueError(f"mode ناشناخته: {mode} (rrf|weighted)")
+    if not sources:
+        raise ValueError("حداقل یک منبع انتخاب کنید.")
+
+    per_lists: list[tuple[dict, list[dict]]] = []
+    errors: dict[str, str] = {}
+    for src in sources:
+        scope, model = src.get("scope") or None, src.get("model")
+        key = f"{model}:{scope or 'auto'}"
+        try:
+            k = int(src.get("depth") or 10)
+            hits = retrieve(query, model, k, scope=scope if scope in ("chunks", "questions") else None)
+        except MethodNotBuiltError as exc:
+            errors[key] = str(exc)
+            continue
+        except ValueError as exc:
+            errors[key] = str(exc)
+            continue
+        # محدودۀ سؤال → چانک: هر چانک با بهترین رتبه‌ای که سؤالش کسب کرده
+        if scope == "questions":
+            collapsed: dict[str, dict] = {}
+            for h in hits:
+                md = h.get("metadata") or {}
+                cid = md.get("parent_chunk_id") or h["chunk_id"]
+                if cid not in collapsed:
+                    row = dict(h)
+                    row["chunk_id"] = cid
+                    row["matched_questions"] = []
+                    collapsed[cid] = row
+                q = md.get("question_text") or (h.get("text") or "")[:120]
+                prev = {m["question"] for m in collapsed[cid]["matched_questions"]}
+                if q and q not in prev:
+                    collapsed[cid]["matched_questions"].append(
+                        {"question": q, "score": h.get("score"), "source": md.get("question_source")})
+            ordered = []
+            pos: dict[str, int] = {}
+            for h in hits:
+                cid = (h.get("metadata") or {}).get("parent_chunk_id") or h["chunk_id"]
+                if cid not in pos:
+                    pos[cid] = len(ordered)
+                    ordered.append(collapsed[cid])
+            hits = ordered
+        per_lists.append((src, hits))
+    if not per_lists:
+        return {"query": query, "mode": mode, "results": [], "errors": errors or "هیچ منبعی اجرا نشد"}
+
+    agg: dict[str, dict] = {}
+
+    def _row(cid: str, base: dict) -> dict:
+        return agg.setdefault(cid, {
+            "chunk_id": cid, "text": base.get("text"), "metadata": base.get("metadata"),
+            "point_id": base.get("point_id"), "score": 0.0,
+            "contrib": [], "matched_questions": list(base.get("matched_questions") or []),
+        })
+
+    for src, hits in per_lists:
+        w = float(src.get("weight") or 1.0)
+        model, scope = src.get("model"), src.get("scope") or "auto"
+        scores = [h.get("score") for h in hits if h.get("score") is not None]
+        lo, hi = (min(scores), max(scores)) if scores else (0.0, 0.0)
+        span = (hi - lo) or 1.0
+        for rank0, h in enumerate(hits, start=1):
+            cid = h["chunk_id"]
+            row = _row(cid, h)
+            if mode == "rrf":
+                add = w / (rrf_k + rank0)
+            else:
+                s = h.get("score")
+                norm = 0.0 if s is None else (s - lo) / span
+                add = w * norm
+            row["score"] += add
+            prev_q = {m["question"] for m in row["matched_questions"]}
+            for m in h.get("matched_questions") or []:
+                if m["question"] not in prev_q:
+                    row["matched_questions"].append(m)
+            label = f"{model}" + ("" if not src.get("scope") else f"[{'چانک' if scope == 'chunks' else 'سؤال'}]")
+            row["contrib"].append({
+                "source": label, "rank": rank0,
+                "raw": round(float(h.get("score") or 0.0), 4),
+                "weight": w, "add": round(add, 5),
+            })
+
+    out = sorted(agg.values(), key=lambda r: r["score"], reverse=True)[:top_k]
+    # ردیف‌هایی که از منبع «سؤال» آمده‌اند: خود چانک والد را نمایش بده
+    need = [r["chunk_id"] for r in out
+            if (r.get("metadata") or {}).get("chunk_kind") == "question"]
+    if need:
+        parents = {p["chunk_id"]: p for p in store.fetch_by_chunk_ids(sorted(set(need)))}
+        for r in out:
+            p = parents.get(r["chunk_id"])
+            if p is not None and (r.get("metadata") or {}).get("chunk_kind") == "question":
+                r["metadata"] = p
+                r["text"] = p.get("text_display") or p.get("text_norm")
+    for rank, r in enumerate(out, start=1):
+        r["rank"] = rank
+        r["score"] = round(r["score"], 6)
+    return {"query": query, "mode": mode, "rrf_k": rrf_k if mode == "rrf" else None,
+            "results": out, "errors": errors or None}
+
+
+def retrieve_expanded(query: str, model: str, options: list[str], *,
+                      include_original: bool = True, top_k: int = 10,
+                      depth: int = 10, scope: str | None = None,
+                      merge: str = "rrf") -> dict:
+    """بسط پرسش ← بازیابی جدا برای هر بسط ← ادغام.
+
+    merge="rrf"   : هر بسط یک فهرست است؛ نمرۀ چانک = Σ 1/(60+rank)
+    merge="union" : یک پرسش ترکیبی (متن بسط‌ها پیوست می‌شود) یک بار جست‌وجو می‌شود
+    نتیجه همیشه چانک است (سؤال‌ها به والد رول می‌شوند) و «کوئری بسط‌یافته» برمی‌گردد.
+    """
+    from . import expand as ex
+
+    built = ex.build(query, options, include_original, retrieve)
+    variants = built["variants"]
+    if not variants:
+        return {"query": query, "expanded_query": query, "variants": [], "results": [],
+                "errors": built["errors"] or ["هیچ بسطی تولید نشد"]}
+
+    expanded_query = " । ".join(v["text"] for v in variants)
+
+    if merge == "union":
+        hits = retrieve(expanded_query, model, top_k, scope=scope)
+        for v in variants:
+            v["hits"] = 0
+        return {"query": query, "expanded_query": expanded_query, "model": model,
+                "merge": merge, "variants": variants, "results": hits,
+                "errors": built["errors"]}
+
+    agg: dict[str, dict] = {}
+    for v in variants:
+        try:
+            hits = retrieve(v["text"], model, depth, scope=scope)
+        except MethodNotBuiltError:
+            raise
+        except ValueError:
+            hits = []
+        v["hits"] = len(hits)
+        for rank, h in enumerate(hits, start=1):
+            cid = h["chunk_id"]
+            row = agg.setdefault(cid, {
+                "chunk_id": cid, "text": h.get("text"), "metadata": h.get("metadata"),
+                "point_id": h.get("point_id"), "score": 0.0, "via": [],
+                "matched_questions": list(h.get("matched_questions") or []),
+            })
+            row["score"] += 1.0 / (60 + rank)
+            row["via"].append({"variant": v["text"][:70], "key": v["key"], "rank": rank})
+    out = sorted(agg.values(), key=lambda r: r["score"], reverse=True)[:top_k]
+    for rank, r in enumerate(out, start=1):
+        r["rank"] = rank
+        r["score"] = round(r["score"], 6)
+        r["n_variants"] = len(r["via"])
+    return {"query": query, "expanded_query": expanded_query, "model": model,
+            "merge": merge, "variants": variants, "results": out,
+            "errors": built["errors"]}
 
 
 def methods_status() -> dict:

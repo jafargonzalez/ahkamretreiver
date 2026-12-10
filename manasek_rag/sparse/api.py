@@ -38,12 +38,19 @@ class RetrieveRequest(BaseModel):
     query: str = Field(..., min_length=1)
     model: str = Field(..., description="نام روش Sparse", examples=["bm25"])
     top_k: int = Field(10, ge=1, le=100)
+    scope: str | None = Field(
+        None,
+        description="خالی=خودکار (سؤال به والد رول می‌شود)؛ «chunks»=فقط چانک;"
+                    " «questions»=فقط سؤال‌ها",
+        examples=["chunks"],
+    )
 
 
 class CompareRequest(BaseModel):
     query: str = Field(..., min_length=1)
     models: list[str] = Field(..., min_length=1)
     top_k: int = Field(5, ge=1, le=50)
+    scope: str | None = Field(None, description="مانند /retrieve")
 
 
 @app.get("/methods")
@@ -78,12 +85,44 @@ def build_status(task_id: str):
 @app.post("/retrieve")
 def retrieve(req: RetrieveRequest):
     try:
-        hits = service.retrieve(req.query, req.model, req.top_k)
+        hits = service.retrieve(req.query, req.model, req.top_k, scope=req.scope)
     except service.MethodNotBuiltError as exc:
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return {"query": req.query, "model": req.model, "top_k": req.top_k, "results": hits}
+    return {"query": req.query, "model": req.model, "top_k": req.top_k,
+            "scope": req.scope, "results": hits}
+
+
+@app.get("/chunk/{chunk_id}/questions")
+def chunk_questions(chunk_id: str):
+    """خود چانک + همۀ سؤال‌های مرتبط با آن (دکمۀ «سؤال‌های این چانک» در UI)."""
+    from . import store
+
+    recs = store.fetch_by_chunk_ids([chunk_id])
+    if not recs:
+        raise HTTPException(404, f"چانک {chunk_id} یافت نشد.")
+    qs = sorted(
+        store.fetch_questions_for(chunk_id),
+        key=lambda r: (r.get("question_source") != "docx", r.get("question_style") or ""),
+    )
+    return {
+        "chunk": {
+            "chunk_id": chunk_id,
+            "kind": recs[0].get("chunk_kind"),
+            "header": recs[0].get("title") or recs[0].get("path_string"),
+            "text": recs[0].get("text_display") or recs[0].get("text_norm"),
+        },
+        "questions": [
+            {
+                "question": q.get("question_text"),
+                "style": q.get("question_style"),
+                "source": q.get("question_source"),
+                "chunk_id": q.get("chunk_id"),
+            }
+            for q in qs
+        ],
+    }
 
 
 @app.post("/compare")
@@ -94,10 +133,39 @@ def compare(req: CompareRequest):
     out = {}
     for m in req.models:
         try:
-            out[m] = {"results": service.retrieve(req.query, m, req.top_k)}
+            out[m] = {"results": service.retrieve(req.query, m, req.top_k, scope=req.scope)}
         except service.MethodNotBuiltError as exc:
             out[m] = {"error": str(exc)}
     return {"query": req.query, "top_k": req.top_k, "methods": out}
+
+
+class FuseSource(BaseModel):
+    scope: str | None = Field("chunks", description="«chunks» یا «questions»")
+    model: str = Field(..., examples=["bm25"])
+    weight: float = Field(1.0, ge=0, le=10)
+    depth: int = Field(10, ge=1, le=100, description="از این منبع چند تا بردارم")
+
+
+class FuseRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    sources: list[FuseSource] = Field(..., min_length=1)
+    top_k: int = Field(10, ge=1, le=100)
+    mode: str = Field("rrf", description="rrf | weighted")
+    rrf_k: int = Field(60, ge=1, le=1000)
+
+
+@app.post("/fuse")
+def fuse(req: FuseRequest):
+    for s in req.sources:
+        if s.model not in ALL_METHODS:
+            raise HTTPException(400, f"روش ناشناخته: {s.model}")
+        if s.scope not in ("chunks", "questions"):
+            raise HTTPException(400, f"محدودۀ ناشناخته: {s.scope}")
+    try:
+        return service.fuse(req.query, [s.model_dump() for s in req.sources],
+                            top_k=req.top_k, mode=req.mode, rrf_k=req.rrf_k)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.get("/")

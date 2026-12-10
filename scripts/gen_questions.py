@@ -45,6 +45,35 @@ from manasek_rag.normalize import structural_clean  # noqa: E402
 
 # هیچ‌وقت کلید را همین‌جا هارد نکنید؛ از env بخوانید:
 #   $env:LLM_BASE_URL / $env:LLM_API_KEY / $env:LLM_MODEL
+def _load_dotenv() -> None:
+    """خواندن `.env` ریشۀ پروژه (بدون وابستگی؛ مقدارها هیچ‌جا چاپ نمی‌شوند).
+
+    نام‌های پذیرفته‌شده (case-insensitive، خط تیره = زیرخط):
+    `LLM_API_KEY` یا `api_key`/`API_KEY`؛ `LLM_BASE_URL` یا `base_url`؛
+    `LLM_MODEL` یا `model`. متغیرهای از پیش ست‌شدۀ محیط اولویت دارند.
+    """
+    p = ROOT / ".env"
+    if not p.exists():
+        return
+    aliases = {
+        "API_KEY": "LLM_API_KEY", "APIKEY": "LLM_API_KEY", "KEY": "LLM_API_KEY",
+        "BASE_URL": "LLM_BASE_URL", "URL": "LLM_BASE_URL", "ENDPOINT": "LLM_BASE_URL",
+        "MODEL": "LLM_MODEL", "MODEL_NAME": "LLM_MODEL",
+    }
+    for ln in p.read_text(encoding="utf-8-sig").splitlines():
+        ln = ln.strip()
+        if not ln or ln.startswith("#") or "=" not in ln:
+            continue
+        k, v = ln.split("=", 1)
+        k = k.strip().upper().replace("-", "_")
+        v = v.strip().strip('"').strip("'")
+        if not v:
+            continue
+        os.environ.setdefault(aliases.get(k, k), v)
+
+
+_load_dotenv()
+
 BASE_URL = os.environ.get("LLM_BASE_URL", "http://172.16.22.60:20128/v1").rstrip("/")
 API_KEY = os.environ.get("LLM_API_KEY", "")
 MODEL = os.environ.get("LLM_MODEL", "noor-agents-priority")
@@ -142,9 +171,97 @@ def internal_ids(blocks: list) -> dict[str, str]:
     return out
 
 
+# ------------------------------------------------------------------ qa ------
+
+QA_PROMPT = """برای پرسش‌وپاسخِ زیر دقیقاً {n} پرسشِ بازنویسی‌شده بساز و فقط این JSON را برگردان:
+{{"questions": [{{"style": "...", "question": "..."}}]}}
+
+سبک‌ها (دقیقاً یکی از این چهار مقدار، به همین ترتیب):
+- simple      : پرسش کوتاه و مستقیم
+- colloquial  : همان مفهوم به زبان محاورۀ روزمرۀ یک زائر
+- scenario    : یک مثال/موقعیت مشخص با جزئیات، بعد پرسش
+- keyword     : چند کلیدواژه و اصطلاح فقهی که کاربر احتمالاً سرچ می‌کند (یک رشته، با فاصلۀ معمولی)
+
+موضوع: {path}
+
+پرسش اصلی:
+{question}
+
+فتوا:
+{answer}
+
+JSON را برگردان."""
+
+
+def gen_qa_questions(args) -> None:
+    """پرسش مصنوعی برای چانک‌های qa (docx). internal_id = «<doc_key>-<ord>».
+
+    خروجی در همان questions.jsonl نوشته می‌شود؛ build.py این‌ها را هم مثل
+    پرسش‌های مسأله‌ها به چانک kind=question تبدیل می‌کند (لفظی + عصبی + dense).
+    """
+    from manasek_rag.extract_docx import extract_all
+
+    blocks = extract_all(ROOT)
+    out_path = Path(args.out)
+    done: set[str] = set()
+    if args.resume and out_path.exists():
+        for line in out_path.read_text(encoding="utf-8").splitlines():
+            try:
+                done.add(json.loads(line)["internal_id"])
+            except Exception:
+                pass
+    if done:
+        blocks = [b for b in blocks if f"{b.doc_key}-{b.ord_in_doc}" not in done]
+    if args.limit:
+        blocks = blocks[:args.limit]
+
+    seq = n_q = n_err = 0
+    seen_q: set[str] = set()
+    mode = "a" if (args.resume and out_path.exists()) else "w"
+    with out_path.open(mode, encoding="utf-8", newline="\n") as fh:
+        for b in blocks:
+            seq += 1
+            body = (b.answer or b.question)[:MAX_BODY_CHARS]
+            path = HEADER_SEP.join(b.path) or b.doc_label
+            prompt = QA_PROMPT.format(n=N_PER_ISSUE, path=path,
+                                      question=b.question[:600], answer=body)
+            try:
+                raw = ask(prompt)
+                items = parse_questions(raw)
+            except Exception:            # شبکه/۵۰۴ → رد کن، متوقف نشو
+                n_err += 1
+                items = []
+            stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            for it in items:
+                key = it["question"].casefold()
+                if key in seen_q or key == (b.question or "").casefold():
+                    continue
+                seen_q.add(key)
+                n_q += 1
+                fh.write(json.dumps({
+                    "internal_id": f"{b.doc_key}-{b.ord_in_doc}",
+                    "issue_no": None,
+                    "question": it["question"],
+                    "style": it["style"],
+                    "source": "synthetic",
+                    "model": MODEL,
+                    "generated_at": stamp,
+                    "validated": False,
+                }, ensure_ascii=False) + "\n")
+            fh.flush()
+            print(f"qa progress blocks={seq} questions={n_q} errors={n_err}", flush=True)
+            time.sleep(args.sleep)
+    print(f"QA DONE blocks={seq} questions={n_q} errors={n_err} -> {out_path}")
+
+
 def pick(blocks: list, limit: int, spread: bool = True) -> list:
-    """مسأله‌های نماینده: بدنه‌به‌اندازه، پراشدۀ موضوعی، شامل هر سه مسألۀ بی‌ID."""
+    """مسأله‌های نماینده: بدنه‌به‌اندازه، پراشدۀ موضوعی، شامل هر سه مسألۀ بی‌ID.
+
+    `limit <= 0` یعنی **همه** مسأله‌های بابدنۀ کافی (پوشش کامل؛ تأیید شدۀ کاربر).
+    """
     cand = [b for b in blocks if MIN_BODY_CHARS <= len(b.display_text)]
+    if limit <= 0:
+        return cand
     if not spread:
         return cand[:limit]
     step = max(1, len(cand) // max(1, limit))
@@ -166,7 +283,14 @@ def main() -> int:
     ap.add_argument("--resume", action="store_true",
                     help="مسأله‌هایی که قبلاً پرسش دارند رد کن")
     ap.add_argument("--sleep", type=float, default=0.3)
+    ap.add_argument("--source", choices=["issues", "qa", "both"], default="issues",
+                    help="issues=مسأله‌های XML؛ qa=سؤال‌وجواب‌های docx؛ both=هر دو")
     args = ap.parse_args()
+
+    if args.source in ("qa", "both"):
+        gen_qa_questions(args)
+        if args.source == "qa":
+            return 0
 
     blocks = extract_blocks(str(ROOT / "Manasek Haj.xml"))
     done: set[str] = set()

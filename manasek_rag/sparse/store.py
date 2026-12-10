@@ -127,23 +127,35 @@ def _payload(rec: dict) -> dict:
 
 
 def upsert_payloads(records: list[dict], batch_size: int = 256) -> int:
-    """payload (متن + metadata) را می‌نویسد؛ بردارها دست‌نخورده.
+    """payload را فقط برای پوینت‌های **جدید** می‌نویسد؛ بردارها دست‌نخورده.
 
-    اگر پوینت‌ها از قبل موجود باشند هیچ چیزی بازنویسی نمی‌شود، چون
-    upsert، Named Vectorهای روش‌های قبلی همان پوینت را پاک می‌کند.
-    برای بازنویسی کامل payload، کالکشن را با rebuild_collection() پاک کنید.
+    upsert روی پوینت موجود با vector={} همه Named Vectorهای آن روش‌ها را پاک
+    می‌کند؛ پس هرگز پوینت موجود بازنویسی نمی‌شود (افزودن سند جدید بدون
+    از دست دادن بردارهای ساخته‌شدۀ قبلی). برای بازنویسی کامل payload،
+    کالکشن را با rebuild_collection() پاک کنید.
     """
     cli = ensure_collection()
-    existing = cli.count(collection_name=QDRANT_COLLECTION, exact=True).count
-    if existing >= len(records):
-        return len(records)
+    existing: set[str] = set()
+    offset = None
+    while True:
+        points, offset = cli.scroll(
+            collection_name=QDRANT_COLLECTION,
+            limit=256,
+            with_payload=["chunk_id"],
+            with_vectors=False,
+            offset=offset,
+        )
+        existing.update((p.payload or {}).get("chunk_id") for p in points)
+        if offset is None:
+            break
+    todo = [r for r in records if r["chunk_id"] not in existing]
     points = [
         qm.PointStruct(id=point_id(r["chunk_id"]), vector={}, payload=_payload(r))
-        for r in records
+        for r in todo
     ]
     for i in range(0, len(points), batch_size):
-        cli.upsert(collection_name=QDRANT_COLLECTION, points=points[i : i + batch_size])
-    return len(points)
+        cli.upsert(collection_name=QDRANT_COLLECTION, points=points[i : batch_size + i])
+    return len(records) - len(todo) + len(points)
 
 
 def rebuild_collection() -> None:
@@ -216,6 +228,53 @@ def count_points() -> int:
     return cli.count(collection_name=QDRANT_COLLECTION, exact=True).count
 
 
+def fetch_by_chunk_ids(chunk_ids: list[str]) -> list[dict]:
+    """payload والد را با فیلتر chunk_id می‌خواند (برای roll-up پرسش→والد)."""
+    if not chunk_ids:
+        return []
+    cli = ensure_collection()
+    out: list[dict] = []
+    offset = None
+    while True:
+        points, offset = cli.scroll(
+            collection_name=QDRANT_COLLECTION,
+            scroll_filter=qm.Filter(
+                must=[qm.FieldCondition(key="chunk_id", match=qm.MatchAny(any=chunk_ids))]
+            ),
+            limit=64,
+            with_payload=True,
+            with_vectors=False,
+            offset=offset,
+        )
+        out.extend(p.payload for p in points if p.payload)
+        if offset is None:
+            break
+    return out
+
+
+def fetch_questions_for(parent_chunk_id: str) -> list[dict]:
+    """همۀ رکوردهای سؤالِ یک چانک (برای دکمۀ «سؤال‌های این چانک» در UI)."""
+    cli = ensure_collection()
+    out: list[dict] = []
+    offset = None
+    while True:
+        points, offset = cli.scroll(
+            collection_name=QDRANT_COLLECTION,
+            scroll_filter=qm.Filter(must=[
+                qm.FieldCondition(key="parent_chunk_id", match=qm.MatchValue(value=parent_chunk_id)),
+                qm.FieldCondition(key="chunk_kind", match=qm.MatchValue(value="question")),
+            ]),
+            limit=64,
+            with_payload=True,
+            with_vectors=False,
+            offset=offset,
+        )
+        out.extend(p.payload for p in points if p.payload)
+        if offset is None:
+            break
+    return out
+
+
 def has_method_vectors(method: str) -> bool:
     """آیا بردارهای روش در Qdrant واقعاً وجود دارند (کنار فایل وضعیت)."""
     vec_name = DOC_VECTOR_OF.get(method, method)
@@ -235,7 +294,14 @@ def has_method_vectors(method: str) -> bool:
         return False
 
 
-def search(vec_name: str, query_vec: dict[int, float], top_k: int) -> list[dict]:
+def _kind_filter(kind_filter: list[str] | None):
+    if not kind_filter:
+        return None
+    return qm.Filter(must=[qm.FieldCondition(key="chunk_kind", match=qm.MatchAny(any=kind_filter))])
+
+
+def search(vec_name: str, query_vec: dict[int, float], top_k: int,
+           kind_filter: list[str] | None = None) -> list[dict]:
     """جست‌وجوی اسپرس روی Named Vector مشخص؛ نتایج با امتیاز و payload."""
     cli = ensure_collection()
     res = cli.query_points(
@@ -243,6 +309,7 @@ def search(vec_name: str, query_vec: dict[int, float], top_k: int) -> list[dict]
         query=qm.SparseVector(indices=list(query_vec.keys()), values=list(query_vec.values())),
         using=vec_name,
         limit=top_k,
+        query_filter=_kind_filter(kind_filter),
         with_payload=True,
         with_vectors=False,
     )
@@ -262,7 +329,8 @@ def search(vec_name: str, query_vec: dict[int, float], top_k: int) -> list[dict]
     return out
 
 
-def search_dense(vec_name: str, query_vec: list[float], top_k: int) -> list[dict]:
+def search_dense(vec_name: str, query_vec: list[float], top_k: int,
+                 kind_filter: list[str] | None = None) -> list[dict]:
     """جست‌وجوی Dense روی Named Vector مشخص (بردار عادی‌شده؛ Dot==Cosine)."""
     cli = ensure_collection()
     res = cli.query_points(
@@ -270,6 +338,7 @@ def search_dense(vec_name: str, query_vec: list[float], top_k: int) -> list[dict
         query=list(query_vec),
         using=vec_name,
         limit=top_k,
+        query_filter=_kind_filter(kind_filter),
         with_payload=True,
         with_vectors=False,
     )

@@ -32,7 +32,14 @@ from manasek_rag.chunk import (  # noqa: E402
     build_parents,
 )
 from manasek_rag.extract import extract_blocks  # noqa: E402
+from manasek_rag.extract_docx import extract_all as extract_qa_all  # noqa: E402
 from manasek_rag.normalize import DEFAULT_CONFIG, normalize_block, structural_clean  # noqa: E402
+from manasek_rag.qa_chunk import (  # noqa: E402
+    build_qa_record,
+    qa_parent_records,
+    qa_question_records,
+    synthetic_question_records,
+)
 
 OUT_DIR = ROOT / "data" / "build"
 XML_PATH = ROOT / "Manasek Haj.xml"
@@ -137,6 +144,25 @@ def build_all(questions_path: Path | None = None) -> dict:
         "toc": [toc_nodes[k] for k in sorted(toc_nodes)],
     }
 
+    # ---- پرسش‌وپاسخ‌های docx → kind=qa + پرسش‌های ایندکس‌شدۀ جدا ----------
+    qa_blocks = extract_qa_all(ROOT)
+    qa_by_iid: dict[str, "object"] = {}
+    qa_records: list[dict] = []
+    qq_records: list[dict] = []
+    for i, b in enumerate(qa_blocks):
+        qrec = build_qa_record(b, i)
+        qa_records.append(qrec)
+        qa_by_iid[qrec["internal_id"]] = (qrec, b)
+        qq_records.extend(qa_question_records(qrec, b))
+        for ref in b.refs:
+            t = int(ref["target"])
+            edges.append({
+                "from_chunk": qrec["chunk_id"], "from_issue_no": None,
+                "kind": "qa_" + ref["kind"], "target_issue_no": t,
+                "target_exists": t in known, "surface": ref["surface"], "context": "",
+            })
+    parents.extend(qa_parent_records(qa_records))
+
     # ---- پرسش‌های مصنوعی (مرحلۀ ۳) → در فیلد جدا --------------------------
     n_q = 0
     qfile = questions_path or (OUT_DIR / "questions.jsonl")
@@ -157,9 +183,27 @@ def build_all(questions_path: Path | None = None) -> dict:
                 for q in qs
             ]
             n_q += len(qs)
+            # پرسش‌های مصنوعی → چانک مستقلِ قابل‌جست‌وجو (لفظی + عصبی + dense)
+            qq_records.extend(synthetic_question_records(c.record))
+
+        # پرسش‌های مصنوعیِ چانک‌های qa (internal_id = «estaat-12» و…)
+        for iid, qs in by_issue.items():
+            if iid not in qa_by_iid:
+                continue
+            qrec, _b = qa_by_iid[iid]
+            qrec["synthetic_questions"] = [
+                {"question": q["question"], "style": q.get("style"),
+                 "source": q.get("source", "llm"), "model": q.get("model"),
+                 "generated_at": q.get("generated_at"), "validated": False}
+                for q in qs
+            ]
+            n_q += len(qs)
+            qq_records.extend(synthetic_question_records(qrec))
 
     return {"blocks": blocks, "chunks": chunks, "parents": parents, "edges": edges,
-            "toc": toc, "n_questions": n_q}
+            "toc": toc, "n_questions": n_q,
+            "qa_records": qa_records, "qq_records": qq_records,
+            "n_qa_blocks": len(qa_blocks)}
 
 
 # ---------------------------------------------------------------------- qc ----
@@ -382,6 +426,40 @@ def qc_report(res: dict) -> str:
     add("    شمارۀ رسمی از خاصیت ID در XML می‌آید و در متن بازنویسی نمی‌شود "
         "(`issue_no` جدا از متن ذخیره شده است).")
     add("    فایل خام تغییر کرده؟  : هرگز نوشته نشد (read-only)")
+
+    # ۱۱) پرسش‌وپاسخ‌های docx + چانک‌های پرسش
+    add("")
+    add("[۱۱] پرسش‌وپاسخ‌های docx (kind=qa) و پرسش‌های ایندکس‌شدۀ جدا (kind=question)")
+    qa_recs = res["qa_records"]
+    qq = res["qq_records"]
+    add(f"    بلوک سؤال‌وجواب              : {len(qa_recs)}  "
+        f"{dict(Counter(r['doc_id'] for r in qa_recs))}")
+    add(f"    پرسش ایندکس‌شدۀ docx         : {sum(1 for r in qq if r['id_origin'] == 'docx')}")
+    add(f"    پرسش ایندکس‌شدۀ مصنوعی       : {sum(1 for r in qq if r['id_origin'] == 'synthetic')}  "
+        f"(= n_questions={res['n_questions']} ⇒ باید برابر باشد)")
+    kinds = Counter(r["chunk_kind"] for r in [c.record for c in chunks] + qa_recs + qq)
+    add(f"    توزیع kind در chunks.jsonl   : {dict(kinds)}")
+    nr = Counter(t for r in qa_recs for t in r.get("qa_needs_review", []))
+    add(f"    qa با needs_review            : {sum(1 for r in qa_recs if r.get('qa_needs_review'))}  {dict(nr)}")
+    dup_qq = [k for k, v in Counter(r["chunk_id"] for r in qq).items() if v > 1]
+    add(f"    chunk_id تکراری در پرسش‌ها     : {len(dup_qq)} {dup_qq[:5]}")
+    issue_ids = {c.record["chunk_id"] for c in chunks}
+    orphans = [r["chunk_id"] for r in qq
+               if r["parent_chunk_id"] not in {x["chunk_id"] for x in qa_recs}
+               and r["parent_chunk_id"] not in issue_ids]
+    add(f"    پرسش یتیم (والد ناموجود)      : {len(orphans)} {orphans[:5]}")
+    qa_edges = [e for e in res["edges"] if e["kind"].startswith("qa_")]
+    qa_ref_kinds = Counter(e["kind"] for e in qa_edges)
+    qa_broken = [e for e in qa_edges if e["target_issue_no"] is not None and not e["target_exists"]]
+    add(f"    یال qa→کتاب                  : {len(qa_edges)}  {dict(qa_ref_kinds)}  "
+        f"مقصد ناموجود: {len(qa_broken)}")
+    add("    توجه: «[92]»/«39 مناسک» ممکن است شمارۀ صفحۀ چاپی باشد ⇒ validated=false تا بازبینی انسان")
+    pol = sum(1 for r in qq if "پاسخ:" in r["text_display"])
+    add(f"    نشت «پاسخ:» در چانک پرسش      : {pol}  (باید ۰ باشد)")
+    if qa_recs:
+        lens = sorted(r["n_body_chars"] for r in qa_recs)
+        add(f"    طول بدنه qa p50/p95/max     : {lens[len(lens)//2]}/{lens[int(len(lens)*.95)]}/{lens[-1]}")
+
     add("")
     add("پایان گزارش.")
     return "\n".join(L)
@@ -400,8 +478,11 @@ def main() -> int:
 
     res = build_all(Path(args.questions) if args.questions else None)
     recs = [c.record for c in res["chunks"]]
+    # چانک‌های جدید (docx qa + پرسش‌های ایندکس‌شدۀ جدا) در همان فایل؛
+    # همه روش‌های بازیابی (لفظی/عصبی/dense) یکسان از همین فایل می‌خوانند.
+    all_recs = recs + res["qa_records"] + res["qq_records"]
 
-    write_jsonl(out / "chunks.jsonl", recs)
+    write_jsonl(out / "chunks.jsonl", all_recs)
     write_jsonl(out / "parents.jsonl", res["parents"])
     write_jsonl(out / "refs.jsonl", res["edges"])
     (out / "toc.json").write_text(json.dumps(res["toc"], ensure_ascii=False, indent=1), encoding="utf-8")
@@ -411,8 +492,10 @@ def main() -> int:
 
     with (out / "chunks.jsonl").open("rb") as fh:
         size = sum(1 for _ in fh)
-    print(f"chunks={len(recs)} parents={len(res['parents'])} refs={len(res['edges'])} "
-          f"toc={len(res['toc']['toc'])} questions={res['n_questions']} lines={size} -> {out}")
+    print(f"chunks={len(all_recs)} issue={len(recs)} qa={len(res['qa_records'])} "
+          f"question={len(res['qq_records'])} parents={len(res['parents'])} "
+          f"refs={len(res['edges'])} toc={len(res['toc']['toc'])} "
+          f"questions={res['n_questions']} lines={size} -> {out}")
     return 0
 
 
