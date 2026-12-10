@@ -154,6 +154,49 @@ class FuseRequest(BaseModel):
     rrf_k: int = Field(60, ge=1, le=1000)
 
 
+class ExpandRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    model: str = Field(..., description="نام روش Sparse", examples=["bm25"])
+    options: list[str] = Field(default_factory=list, description="کلید گزینه‌های بسط")
+    include_original: bool = Field(True, description="خود پرسش اصلی هم جست‌وجو شود")
+    top_k: int = Field(5, ge=1, le=50)
+    depth: int = Field(10, ge=1, le=50, description="از هر واریانت چند نتیجه وارد ادغام شود")
+    scope: str | None = Field(None, description="مانند /retrieve")
+    merge: str = Field("rrf", description="rrf | union")
+
+
+@app.get("/expand/options")
+def expand_options():
+    """فهرست optionهای بسط پرسش برای ساخت چک‌باکس‌های UI."""
+    from dataclasses import asdict
+
+    from . import expand
+
+    return {"options": [asdict(o) for o in expand.OPTIONS]}
+
+
+@app.post("/expand/retrieve")
+def expand_retrieve(req: ExpandRequest):
+    from . import expand
+
+    if req.model not in ALL_METHODS:
+        raise HTTPException(400, f"روش ناشناخته: {req.model}")
+    bad = [o for o in req.options if o not in expand.BY_KEY]
+    if bad:
+        raise HTTPException(400, f"گزینهٔ ناشناخته: {bad}")
+    if req.merge not in ("rrf", "union"):
+        raise HTTPException(400, f"حالت ادغام ناشناخته: {req.merge}")
+    try:
+        return service.retrieve_expanded(
+            req.query, req.model, req.options,
+            include_original=req.include_original,
+            top_k=req.top_k, depth=req.depth, scope=req.scope, merge=req.merge)
+    except service.MethodNotBuiltError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @app.post("/fuse")
 def fuse(req: FuseRequest):
     for s in req.sources:
