@@ -1,0 +1,47 @@
+﻿from_qa,qa_title,ref_kind,target_issue_no,surface,validated,target_exists
+qa:estaat:1,محرم شدن به امید استطاعت بعد از احرام,m_short,23,م23,False,True
+qa:estaat:2,حصول استطاعت در میقات,m_short,24,م24,False,True
+qa:estaat:22,انجام حج با پول قرضی و با رضایت طلبکار,monasesk_pre,39,39 مناسک,False,True
+qa:estaat:24,استطاعت با اشتغال ذمه به کفاره روزه,monasesk_pre,39,39 مناسک,False,True
+qa:estaat:27,تخمیس هزینه حج برای تصحیح اعمال,issue_list,189,مسائل 189 و 602 و 709 از مناسک,False,True
+qa:estaat:27,تخمیس هزینه حج برای تصحیح اعمال,issue_list,602,مسائل 189 و 602 و 709 از مناسک,False,True
+qa:estaat:27,تخمیس هزینه حج برای تصحیح اعمال,issue_list,709,مسائل 189 و 602 و 709 از مناسک,False,True
+qa:estaat:30,استطاعت با نداشتن پول قربانی,m_short,25,م25,False,True
+qa:estaat:68,لزوم درمان مستطیع برای تشرف به حج,monasesk_pre,56,56 مناسک,False,True
+qa:estaat:70,جلو انداختن نوبت حج,monasesk_pre,4,4 مناسک,False,True
+qa:estaat:82,حواس پرتی محرم,monasesk_pre,377,377 مناسک,False,True
+qa:estaat:125,تلف اموال در وطن پس از اتمام حجةالاسلام,m_short,75,م 75,False,True
+qa:estaat:198,پذيرش نيابت به تصور آساني تصحیح قرائت نماز,monasesk_pre,91,91 مناسک,False,True
+qa:ahram:2,تبديل تمتع به افراد به خیال تحقق حيض,bracket,932,[932],False,True
+qa:ahram:13,احرام از وادی عقیق در مسیر طائف به مکه,bracket,231,[231],False,True
+qa:ahram:32,عبور بدون احرام از میقات در اثر ندانستن وظیفه,monasesk_pre,156,156 مناسک,False,True
+qa:ahram:33,میقات عمره تمتع با ورود به مکه پیش از ماههای حج,monasesk_pre,170,170 مناسک,False,True
+qa:ahram:55,دیوانه شدن در عرفات و وظیفه همراهان,monasesk_pre,133,133 مناسک,False,True
+qa:ahram:63,عدم امکان تطهیر لباس و بدن محرم,monasesk_pre,511,511مناسک,False,True
+qa:ahram:64,پیچیدن ردا دور بالاتنه,monasesk_pre,194,194مناسک,False,True
+qa:ahram:66,کوتاه بودن لباس احرام,monasesk_pre,178,178مناسک,False,True
+qa:ahram:69,احرام در لباس غصبی با فراموشی غصبیت آن یا جهل به آن,monasesk_pre,601,601مناسک,False,True
+qa:ahram:76,پوشیدن احرامی بر روی لباس مخیط,monasesk_pre,199,199مناسک,False,True
+qa:ahram:104,تأخير انداختن تلبيه,monasesk_pre,160,160مناسک,False,True
+qa:ahram:109,پوشاندن سر پس از غسل احرام,monasesk,176,مناسک176,False,True
+qa:ahram:121,همراه داشتن کیسه دوخته در حال احرام,monasesk_pre,279,279مناسک,False,True
+qa:ahram:125,تعدد کفاره با تکرار پوشیدن لباس دوخته,monasesk_pre,467,467 مناسک,False,True
+qa:ahram:130,احرام با پای مصنوعی و لباس دوخته,m_short,3,م 3,False,True
+qa:ahram:130,احرام با پای مصنوعی و لباس دوخته,monasesk_pre,290,290مناسک,False,True
+qa:ahram:144,پوشیده شدن اتفاقی سر در حال احرام,monasesk_pre,295,295مناسک,False,True
+qa:ahram:145,بستن دستمال سردرد در حال احرام,monasesk_pre,297,297مناسک,False,True
+qa:ahram:147,رفتن محرم زیر دوش آب و آبشار,monasesk_pre,314,314مناسک,False,True
+qa:ahram:148,مراد از ارتماس ممنوع در حال احرام,monasesk_pre,311,311مناسک,False,True
+qa:ahram:205,بیرون آوردن زیور آلات عادی,monasesk_pre,351,351 مناسک,False,True
+qa:ahram:206,زدن عینک در حال احرام,monasesk_pre,341,341 مناسک,False,True
+qa:ahram:245,ازاله مو در حال احرام از روی ضرورت و بیماری,monasesk_pre,414,414مناسک,False,True
+qa:ahram:246,ریزش موی محرم در اثر مسح برای وضو,monasesk_pre,408,408 مناسک,False,True
+qa:ahram:252,سوگند راست برای محرم,monasesk_pre,424,424مناسک,False,True
+qa:ahram:253,کشتن حشرات در حال احرام,monasesk_pre,434,434مناسک,False,True
+qa:ahram:255,انداحتن مورچه در حال احرام,monasesk_pre,435,435مناسک,False,True
+qa:ahram:267,آمیزش قبل از وقوف به مشعر با جهل به مساله,monasesk_pre,249,249مناسک,False,True
+qa:ahram:268,نزدیکی در عمره,monasesk_pre,248,248مناسک,False,True
+qa:ahram:271,آمیزش اجباری با زن محرم,monasesk_pre,252,252مناسک,False,True
+qa:ahram:275,نگاه مرد محرم به همسرش,monasesk_pre,235,235مناسک,False,True
+qa:ahram:283,عقد نكاح با ترک طواف نساء,monasesk_pre,265,265مناسک,False,True
+qa:ahram:285,انجام خواستگاری توسط محرم,monasesk_pre,265,265 مناسک,False,True

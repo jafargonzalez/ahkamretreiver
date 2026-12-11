@@ -20,7 +20,14 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import service
-from .config import ALL_METHODS, API_PORT, METHOD_LABELS, SPARSE_TEXT_FIELD, QDRANT_COLLECTION
+from .config import (
+    ALL_METHODS,
+    API_PORT,
+    METHOD_LABELS,
+    QDRANT_COLLECTION,
+    RERANKER_SPEC,
+    SPARSE_TEXT_FIELD,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -44,6 +51,12 @@ class RetrieveRequest(BaseModel):
                     " «questions»=فقط سؤال‌ها",
         examples=["chunks"],
     )
+    rerank: bool = Field(False, description="بازمرتب نهایی با Qwen3-Reranker-0.6B")
+    rerank_candidates: int | None = Field(
+        None, ge=1, le=100, description="چند نامزد اول وارد ریرانکر شود (پیش‌فرض ۲۰)")
+    mmr: bool = Field(False, description="تنوع‌بخشی MMR قبل از ریرانکر")
+    mmr_lambda: float | None = Field(
+        None, ge=0, le=1, description="وزن relevance در MMR (پیش‌فرض ۰٫۷)")
 
 
 class CompareRequest(BaseModel):
@@ -51,16 +64,26 @@ class CompareRequest(BaseModel):
     models: list[str] = Field(..., min_length=1)
     top_k: int = Field(5, ge=1, le=50)
     scope: str | None = Field(None, description="مانند /retrieve")
+    rerank: bool = Field(False, description="مانند /retrieve")
+    rerank_candidates: int | None = Field(None, ge=1, le=100)
+    mmr: bool = Field(False)
+    mmr_lambda: float | None = Field(None, ge=0, le=1)
 
 
 @app.get("/methods")
 def methods():
+    from . import rerank as rk
+
     return {
         "methods": service.methods_status(),
         "allowed": ALL_METHODS,
         "labels": METHOD_LABELS,
         "text_field": SPARSE_TEXT_FIELD,
         "collection": QDRANT_COLLECTION,
+        "reranker": {
+            "model_id": RERANKER_SPEC["model_id"],
+            "installed": rk.reranker_installed(),
+        },
     }
 
 
@@ -85,7 +108,10 @@ def build_status(task_id: str):
 @app.post("/retrieve")
 def retrieve(req: RetrieveRequest):
     try:
-        hits = service.retrieve(req.query, req.model, req.top_k, scope=req.scope)
+        hits = service.retrieve(req.query, req.model, req.top_k, scope=req.scope,
+                                rerank=req.rerank,
+                                rerank_candidates=req.rerank_candidates,
+                                mmr=req.mmr, mmr_lambda=req.mmr_lambda)
     except service.MethodNotBuiltError as exc:
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
@@ -133,7 +159,10 @@ def compare(req: CompareRequest):
     out = {}
     for m in req.models:
         try:
-            out[m] = {"results": service.retrieve(req.query, m, req.top_k, scope=req.scope)}
+            out[m] = {"results": service.retrieve(
+                req.query, m, req.top_k, scope=req.scope,
+                rerank=req.rerank, rerank_candidates=req.rerank_candidates,
+                mmr=req.mmr, mmr_lambda=req.mmr_lambda)}
         except service.MethodNotBuiltError as exc:
             out[m] = {"error": str(exc)}
     return {"query": req.query, "top_k": req.top_k, "methods": out}
@@ -152,6 +181,10 @@ class FuseRequest(BaseModel):
     top_k: int = Field(10, ge=1, le=100)
     mode: str = Field("rrf", description="rrf | weighted")
     rrf_k: int = Field(60, ge=1, le=1000)
+    rerank: bool = Field(False, description="بازمرتب ادغام با Qwen3-Reranker")
+    rerank_candidates: int | None = Field(None, ge=1, le=100)
+    mmr: bool = Field(False, description="تنوع‌بخشی MMR قبل از ریرانکر")
+    mmr_lambda: float | None = Field(None, ge=0, le=1)
 
 
 class ExpandRequest(BaseModel):
@@ -163,6 +196,10 @@ class ExpandRequest(BaseModel):
     depth: int = Field(10, ge=1, le=50, description="از هر واریانت چند نتیجه وارد ادغام شود")
     scope: str | None = Field(None, description="مانند /retrieve")
     merge: str = Field("rrf", description="rrf | union")
+    rerank: bool = Field(False, description="بازمرتب ادغام با Qwen3-Reranker")
+    rerank_candidates: int | None = Field(None, ge=1, le=100)
+    mmr: bool = Field(False)
+    mmr_lambda: float | None = Field(None, ge=0, le=1)
 
 
 @app.get("/expand/options")
@@ -190,7 +227,9 @@ def expand_retrieve(req: ExpandRequest):
         return service.retrieve_expanded(
             req.query, req.model, req.options,
             include_original=req.include_original,
-            top_k=req.top_k, depth=req.depth, scope=req.scope, merge=req.merge)
+            top_k=req.top_k, depth=req.depth, scope=req.scope, merge=req.merge,
+            rerank=req.rerank, rerank_candidates=req.rerank_candidates,
+            mmr=req.mmr, mmr_lambda=req.mmr_lambda)
     except service.MethodNotBuiltError as exc:
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
@@ -206,7 +245,9 @@ def fuse(req: FuseRequest):
             raise HTTPException(400, f"محدودۀ ناشناخته: {s.scope}")
     try:
         return service.fuse(req.query, [s.model_dump() for s in req.sources],
-                            top_k=req.top_k, mode=req.mode, rrf_k=req.rrf_k)
+                            top_k=req.top_k, mode=req.mode, rrf_k=req.rrf_k,
+                            rerank=req.rerank, rerank_candidates=req.rerank_candidates,
+                            mmr=req.mmr, mmr_lambda=req.mmr_lambda)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 

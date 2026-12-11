@@ -18,6 +18,7 @@ from .config import (
     DENSE_METHODS,
     DOC_VECTOR_OF,
     LEXICAL_METHODS,
+    RERANK_CANDIDATES_DEFAULT,
     SPARSE_TEXT_FIELD,
 )
 from .dense import DenseEncoder
@@ -254,9 +255,16 @@ def _rollup_questions(hits: list[dict], top_k: int) -> list[dict]:
 
 
 def retrieve(query: str, method: str, top_k: int = 10,
-             scope: str | None = None) -> list[dict]:
+             scope: str | None = None, *,
+             rerank: bool = False, rerank_candidates: int | None = None,
+             mmr: bool = False, mmr_lambda: float | None = None) -> list[dict]:
     """بازیابی. `scope`: None=خودکار (سؤال→والد)، 'chunks'=فقط چانک (مسأله/qa)،
-    'questions'=فقط رکوردهای سؤال (بدون roll-up)."""
+    'questions'=فقط رکوردهای سؤال (بدون roll-up).
+
+    `rerank`: پنجرۀ `rerank_candidates` نامزد اول با Qwen3-Reranker-0.6B
+    بازمرتب می‌شود. `mmr`: تنوع‌بخشی MMR قبل از ریرانکر. ترتیب pipeline:
+    بازیابی ← MMR ← ریرانکر ← top_k.
+    """
     if method not in ALL_METHODS:
         raise ValueError(f"روش ناشناخته: {method}. مجاز: {ALL_METHODS}")
     kind_filter = {"chunks": ["issue", "qa"], "questions": ["question"]}.get(scope or "")
@@ -265,16 +273,24 @@ def retrieve(query: str, method: str, top_k: int = 10,
     if not (store.is_built(method) and store.has_method_vectors(method)):
         raise MethodNotBuiltError(method)
 
+    post = rerank or mmr
+    pool = max(top_k * 2, top_k + 5)
+    if rerank:
+        pool = max(pool, int(rerank_candidates or RERANK_CANDIDATES_DEFAULT) + 5)
+
     if method in DENSE_METHODS:
         from manasek_rag.normalize import normalize_query
 
         qvec = get_dense(method).encode_query(normalize_query(query))
-        dense_raw = store.search_dense(vec_name, qvec, max(top_k * 2, top_k + 5), kind_filter)
+        dense_raw = store.search_dense(vec_name, qvec, pool, kind_filter)
         if not rollup:
-            for rank, h in enumerate(dense_raw[:top_k], start=1):
-                h["rank"] = rank
-            return dense_raw[:top_k]
-        return _rollup_questions(dense_raw, top_k)
+            return _post_process(query, dense_raw, top_k, rerank=rerank,
+                                 rerank_candidates=rerank_candidates,
+                                 mmr=mmr, mmr_lambda=mmr_lambda)
+        rows = _rollup_questions(dense_raw, pool if post else top_k)
+        return _post_process(query, rows, top_k, rerank=rerank,
+                             rerank_candidates=rerank_candidates,
+                             mmr=mmr, mmr_lambda=mmr_lambda)
     if method in LEXICAL_METHODS:
         builder = get_builder()
         qvec = builder.encode_query(method, _query_variants(query))
@@ -292,16 +308,49 @@ def retrieve(query: str, method: str, top_k: int = 10,
 
     if not qvec:
         return []
-    raw = store.search(vec_name, qvec, max(top_k * 2, top_k + 5), kind_filter)
+    raw = store.search(vec_name, qvec, pool, kind_filter)
     if not rollup:
-        for rank, h in enumerate(raw[:top_k], start=1):
-            h["rank"] = rank
-        return raw[:top_k]
-    return _rollup_questions(raw, top_k)
+        return _post_process(query, raw, top_k, rerank=rerank,
+                             rerank_candidates=rerank_candidates,
+                             mmr=mmr, mmr_lambda=mmr_lambda)
+    rows = _rollup_questions(raw, pool if post else top_k)
+    return _post_process(query, rows, top_k, rerank=rerank,
+                         rerank_candidates=rerank_candidates,
+                         mmr=mmr, mmr_lambda=mmr_lambda)
+
+
+def _post_process(query: str, rows: list[dict], top_k: int, *,
+                  rerank: bool, rerank_candidates: int | None,
+                  mmr: bool, mmr_lambda: float | None) -> list[dict]:
+    """آخر خط لوله: MMR (تنوع) ← ریرانکر Qwen3 ← برش top_k و رتبۀ نهایی.
+
+    اگر هیچ‌کدام روشن نباشند، دقیقاً رفتار قبلی (برش ساده) حفظ می‌شود.
+    """
+    if not rerank and not mmr:
+        out = rows[:top_k]
+        for rank, r in enumerate(out, start=1):
+            r["rank"] = rank
+        return out
+    from . import rerank as rk
+
+    pool = list(rows)
+    if mmr:
+        pool = rk.mmr_rows(pool, mmr_lambda)
+    if rerank:
+        pool = rk.rerank_rows(query, pool,
+                              int(rerank_candidates or RERANK_CANDIDATES_DEFAULT))
+    out = pool[:top_k]
+    for rank, r in enumerate(out, start=1):
+        r["rank"] = rank
+        if r.get("score") is not None:
+            r["score"] = round(float(r["score"]), 6)
+    return out
 
 
 def fuse(query: str, sources: list[dict], top_k: int = 10,
-         mode: str = "rrf", rrf_k: int = 60) -> dict:
+         mode: str = "rrf", rrf_k: int = 60, *,
+         rerank: bool = False, rerank_candidates: int | None = None,
+         mmr: bool = False, mmr_lambda: float | None = None) -> dict:
     """ترکیب چند منبع «محدوده × روش».
 
     sources: [{"scope": "chunks"|"questions", "model": "bm25", "weight": 1.0}, …]
@@ -394,7 +443,11 @@ def fuse(query: str, sources: list[dict], top_k: int = 10,
                 "weight": w, "add": round(add, 5),
             })
 
-    out = sorted(agg.values(), key=lambda r: r["score"], reverse=True)[:top_k]
+    merged = sorted(agg.values(), key=lambda r: r["score"], reverse=True)
+    # MMR (تنوع) و ریرانکر روی فهرست ادغام‌شده، قبل از برش top_k
+    out = _post_process(query, merged, top_k, rerank=rerank,
+                        rerank_candidates=rerank_candidates,
+                        mmr=mmr, mmr_lambda=mmr_lambda)
     # ردیف‌هایی که از منبع «سؤال» آمده‌اند: خود چانک والد را نمایش بده
     need = [r["chunk_id"] for r in out
             if (r.get("metadata") or {}).get("chunk_kind") == "question"]
@@ -407,7 +460,8 @@ def fuse(query: str, sources: list[dict], top_k: int = 10,
                 r["text"] = p.get("text_display") or p.get("text_norm")
     for rank, r in enumerate(out, start=1):
         r["rank"] = rank
-        r["score"] = round(r["score"], 6)
+        if r.get("rerank_score") is None:
+            r["score"] = round(r["score"], 6)
     return {"query": query, "mode": mode, "rrf_k": rrf_k if mode == "rrf" else None,
             "results": out, "errors": errors or None}
 
@@ -415,7 +469,9 @@ def fuse(query: str, sources: list[dict], top_k: int = 10,
 def retrieve_expanded(query: str, model: str, options: list[str], *,
                       include_original: bool = True, top_k: int = 10,
                       depth: int = 10, scope: str | None = None,
-                      merge: str = "rrf") -> dict:
+                      merge: str = "rrf",
+                      rerank: bool = False, rerank_candidates: int | None = None,
+                      mmr: bool = False, mmr_lambda: float | None = None) -> dict:
     """بسط پرسش ← بازیابی جدا برای هر بسط ← ادغام.
 
     merge="rrf"   : هر بسط یک فهرست است؛ نمرۀ چانک = Σ 1/(60+rank)
@@ -433,7 +489,9 @@ def retrieve_expanded(query: str, model: str, options: list[str], *,
     expanded_query = " । ".join(v["text"] for v in variants)
 
     if merge == "union":
-        hits = retrieve(expanded_query, model, top_k, scope=scope)
+        hits = retrieve(expanded_query, model, top_k, scope=scope, rerank=rerank,
+                        rerank_candidates=rerank_candidates, mmr=mmr,
+                        mmr_lambda=mmr_lambda)
         for v in variants:
             v["hits"] = 0
         return {"query": query, "expanded_query": expanded_query, "model": model,
@@ -458,11 +516,16 @@ def retrieve_expanded(query: str, model: str, options: list[str], *,
             })
             row["score"] += 1.0 / (60 + rank)
             row["via"].append({"variant": v["text"][:70], "key": v["key"], "rank": rank})
-    out = sorted(agg.values(), key=lambda r: r["score"], reverse=True)[:top_k]
+    merged = sorted(agg.values(), key=lambda r: r["score"], reverse=True)
+    # MMR/ریرانکر یک‌بار روی فهرست ادغام‌شدۀ بسط‌ها (نه داخل هر بازیابی)
+    out = _post_process(query, merged, top_k, rerank=rerank,
+                        rerank_candidates=rerank_candidates,
+                        mmr=mmr, mmr_lambda=mmr_lambda)
     for rank, r in enumerate(out, start=1):
         r["rank"] = rank
-        r["score"] = round(r["score"], 6)
-        r["n_variants"] = len(r["via"])
+        if r.get("rerank_score") is None:
+            r["score"] = round(r["score"], 6)
+        r["n_variants"] = len(r.get("via") or [])
     return {"query": query, "expanded_query": expanded_query, "model": model,
             "merge": merge, "variants": variants, "results": out,
             "errors": built["errors"]}

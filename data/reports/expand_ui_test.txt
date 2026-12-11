@@ -1,0 +1,6 @@
+EXPANDED: خون گرفتن لثه با مسواک تو حالت احرام اشکال داره؟ । خون گرفتن لثه با مسواک تو حالت احرام اشکال داره । خون گرفتن لثه با مسواک تو حالت احرام اشکال داره؟ جزء شرط رکن مبطل باطل‌کننده کفاره جبران । خون گرفتن لثه با مسواک تو حالت احرام اشکال داره؟ مرتبط با: تلبس میقات محرّمات احرام لبیک احرام بستن । خون گر
+#1 score=0.081967 nvar=5 via=original,norm,relations,topics,refs1
+#2 score=0.080645 nvar=5 via=original,norm,relations,topics,refs1
+#3 score=0.079365 nvar=5 via=original,norm,relations,topics,refs1
+#4 score=0.078125 nvar=5 via=original,norm,relations,topics,refs1
+#5 score=0.076923 nvar=5 via=original,norm,relations,topics,refs1

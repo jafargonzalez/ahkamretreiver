@@ -69,3 +69,49 @@
 {"from_chunk": "manasek:m:1126", "from_issue_no": 1126, "kind": "footnote_link", "target_issue_no": null, "target_exists": null, "surface": "پاورقی 2", "context": "بحار الانوار ج 92، ص 205، ح 5."}
 {"from_chunk": "manasek:m:1127", "from_issue_no": 1127, "kind": "footnote_link", "target_issue_no": null, "target_exists": null, "surface": "پاورقی 1", "context": "کافی، ج7، ص49، ح7."}
 {"from_chunk": "manasek:m:nid-3", "from_issue_no": null, "kind": "footnote_link", "target_issue_no": null, "target_exists": null, "surface": "پاورقی 1", "context": "کافی، ج7، ص49، ح7."}
+{"from_chunk": "qa:estaat:1", "from_issue_no": null, "kind": "qa_m_short", "target_issue_no": 23, "target_exists": true, "surface": "م23", "context": ""}
+{"from_chunk": "qa:estaat:2", "from_issue_no": null, "kind": "qa_m_short", "target_issue_no": 24, "target_exists": true, "surface": "م24", "context": ""}
+{"from_chunk": "qa:estaat:22", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 39, "target_exists": true, "surface": "39 مناسک", "context": ""}
+{"from_chunk": "qa:estaat:24", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 39, "target_exists": true, "surface": "39 مناسک", "context": ""}
+{"from_chunk": "qa:estaat:27", "from_issue_no": null, "kind": "qa_issue_list", "target_issue_no": 189, "target_exists": true, "surface": "مسائل 189 و 602 و 709 از مناسک", "context": ""}
+{"from_chunk": "qa:estaat:27", "from_issue_no": null, "kind": "qa_issue_list", "target_issue_no": 602, "target_exists": true, "surface": "مسائل 189 و 602 و 709 از مناسک", "context": ""}
+{"from_chunk": "qa:estaat:27", "from_issue_no": null, "kind": "qa_issue_list", "target_issue_no": 709, "target_exists": true, "surface": "مسائل 189 و 602 و 709 از مناسک", "context": ""}
+{"from_chunk": "qa:estaat:30", "from_issue_no": null, "kind": "qa_m_short", "target_issue_no": 25, "target_exists": true, "surface": "م25", "context": ""}
+{"from_chunk": "qa:estaat:68", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 56, "target_exists": true, "surface": "56 مناسک", "context": ""}
+{"from_chunk": "qa:estaat:70", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 4, "target_exists": true, "surface": "4 مناسک", "context": ""}
+{"from_chunk": "qa:estaat:82", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 377, "target_exists": true, "surface": "377 مناسک", "context": ""}
+{"from_chunk": "qa:estaat:125", "from_issue_no": null, "kind": "qa_m_short", "target_issue_no": 75, "target_exists": true, "surface": "م 75", "context": ""}
+{"from_chunk": "qa:estaat:198", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 91, "target_exists": true, "surface": "91 مناسک", "context": ""}
+{"from_chunk": "qa:ahram:2", "from_issue_no": null, "kind": "qa_bracket", "target_issue_no": 932, "target_exists": true, "surface": "[932]", "context": ""}
+{"from_chunk": "qa:ahram:13", "from_issue_no": null, "kind": "qa_bracket", "target_issue_no": 231, "target_exists": true, "surface": "[231]", "context": ""}
+{"from_chunk": "qa:ahram:32", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 156, "target_exists": true, "surface": "156 مناسک", "context": ""}
+{"from_chunk": "qa:ahram:33", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 170, "target_exists": true, "surface": "170 مناسک", "context": ""}
+{"from_chunk": "qa:ahram:55", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 133, "target_exists": true, "surface": "133 مناسک", "context": ""}
+{"from_chunk": "qa:ahram:63", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 511, "target_exists": true, "surface": "511مناسک", "context": ""}
+{"from_chunk": "qa:ahram:64", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 194, "target_exists": true, "surface": "194مناسک", "context": ""}
+{"from_chunk": "qa:ahram:66", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 178, "target_exists": true, "surface": "178مناسک", "context": ""}
+{"from_chunk": "qa:ahram:69", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 601, "target_exists": true, "surface": "601مناسک", "context": ""}
+{"from_chunk": "qa:ahram:76", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 199, "target_exists": true, "surface": "199مناسک", "context": ""}
+{"from_chunk": "qa:ahram:104", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 160, "target_exists": true, "surface": "160مناسک", "context": ""}
+{"from_chunk": "qa:ahram:109", "from_issue_no": null, "kind": "qa_monasesk", "target_issue_no": 176, "target_exists": true, "surface": "مناسک176", "context": ""}
+{"from_chunk": "qa:ahram:121", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 279, "target_exists": true, "surface": "279مناسک", "context": ""}
+{"from_chunk": "qa:ahram:125", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 467, "target_exists": true, "surface": "467 مناسک", "context": ""}
+{"from_chunk": "qa:ahram:130", "from_issue_no": null, "kind": "qa_m_short", "target_issue_no": 3, "target_exists": true, "surface": "م 3", "context": ""}
+{"from_chunk": "qa:ahram:130", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 290, "target_exists": true, "surface": "290مناسک", "context": ""}
+{"from_chunk": "qa:ahram:144", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 295, "target_exists": true, "surface": "295مناسک", "context": ""}
+{"from_chunk": "qa:ahram:145", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 297, "target_exists": true, "surface": "297مناسک", "context": ""}
+{"from_chunk": "qa:ahram:147", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 314, "target_exists": true, "surface": "314مناسک", "context": ""}
+{"from_chunk": "qa:ahram:148", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 311, "target_exists": true, "surface": "311مناسک", "context": ""}
+{"from_chunk": "qa:ahram:205", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 351, "target_exists": true, "surface": "351 مناسک", "context": ""}
+{"from_chunk": "qa:ahram:206", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 341, "target_exists": true, "surface": "341 مناسک", "context": ""}
+{"from_chunk": "qa:ahram:245", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 414, "target_exists": true, "surface": "414مناسک", "context": ""}
+{"from_chunk": "qa:ahram:246", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 408, "target_exists": true, "surface": "408 مناسک", "context": ""}
+{"from_chunk": "qa:ahram:252", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 424, "target_exists": true, "surface": "424مناسک", "context": ""}
+{"from_chunk": "qa:ahram:253", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 434, "target_exists": true, "surface": "434مناسک", "context": ""}
+{"from_chunk": "qa:ahram:255", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 435, "target_exists": true, "surface": "435مناسک", "context": ""}
+{"from_chunk": "qa:ahram:267", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 249, "target_exists": true, "surface": "249مناسک", "context": ""}
+{"from_chunk": "qa:ahram:268", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 248, "target_exists": true, "surface": "248مناسک", "context": ""}
+{"from_chunk": "qa:ahram:271", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 252, "target_exists": true, "surface": "252مناسک", "context": ""}
+{"from_chunk": "qa:ahram:275", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 235, "target_exists": true, "surface": "235مناسک", "context": ""}
+{"from_chunk": "qa:ahram:283", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 265, "target_exists": true, "surface": "265مناسک", "context": ""}
+{"from_chunk": "qa:ahram:285", "from_issue_no": null, "kind": "qa_monasesk_pre", "target_issue_no": 265, "target_exists": true, "surface": "265 مناسک", "context": ""}

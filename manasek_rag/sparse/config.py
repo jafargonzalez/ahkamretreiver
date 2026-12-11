@@ -54,6 +54,24 @@ ALL_METHODS = SPARSE_VECTOR_METHODS + DENSE_METHODS
 # روش‌های dense فقط در حالت عادی‌شده (cosine==Dot) معنا دارند
 DENSE_CACHE_TMPL = "dense_cache_{method}.json"
 
+# ---------- Reranker (Cross-Encoder) ----------
+# Qwen3-Reranker-0.6B: مدل causal LM که نمرۀ relevance = P(«yes») روی توکن
+# پاسخ در قالب instruction/inquiry/document است (رسم رسمی کارت مدل).
+# فقط روی نتایج نهاییِ بازیابی اعمال می‌شود (نامزد → ریرنکر → top_k).
+RERANKER_SPEC = {
+    "model_id": "Qwen/Qwen3-Reranker-0.6B",
+    "dir": "Qwen3-Reranker-0.6B",
+    "max_len": 2048,        # سقف توکن query+doc (روی CPU کوتاه‌تر = سریع‌تر)
+}
+# چند نامزد اول وارد ریرانکر شود (هر نامزد ≈ یک forward روی 0.6B — روی CPU
+# هر نامزد ~0.3-0.8s؛ ۲۰ نامزد ~۱۰-۱۵s). بقیه با همان رتبۀ بازیابی می‌مانند.
+RERANK_CANDIDATES_DEFAULT = 20
+
+# ---------- MMR (تنوع‌بخشی قبل از ریرانکر) ----------
+# Maximal Marginal Relevance: λ·rel(d) − (1−λ)·max sim(d، انتخاب‌شده‌ها).
+# شباهت متن‌ها با Jaccard روی توکن‌های text_norm (بدون مدل اضافه، همیشه در دسترس).
+MMR_LAMBDA_DEFAULT = 0.7    # ۱ = فقط relevance (بی‌اثر)، ۰ = فقط تنوع
+
 
 def dense_cache_path(method: str) -> Path:
     return ROOT / "data" / "build" / DENSE_CACHE_TMPL.format(method=method)
@@ -75,6 +93,7 @@ METHOD_LABELS = {
     "neural": "OpenSearch Multilingual SPLADE",
     "tooka": "Tooka-SBERT V2 Small (Dense)",
     "jina_v5_small": "Jina v5 Small Retrieval (Dense)",
+    "qwen3_reranker": "Qwen3-Reranker-0.6B (Cross-Encoder)",
 }
 
 API_PORT = 8090
